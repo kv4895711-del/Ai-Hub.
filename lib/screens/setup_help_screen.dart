@@ -269,7 +269,7 @@ class _SetupHelpScreenState extends State<SetupHelpScreen> {
                           : () => gateway.ensureRunning(force: true),
                       style: FilledButton.styleFrom(
                         backgroundColor: accent,
-                        foregroundColor: Colors.white,
+                        foregroundColor: AppTheme.onAccentFor(isDark),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
@@ -332,8 +332,8 @@ class _SetupHelpScreenState extends State<SetupHelpScreen> {
                   ),
                   child: Text(
                     '$number',
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: AppTheme.onAccentFor(isDark),
                       fontWeight: FontWeight.w700,
                       fontSize: 14,
                     ),
@@ -393,7 +393,7 @@ class _SetupHelpScreenState extends State<SetupHelpScreen> {
             },
             style: FilledButton.styleFrom(
               backgroundColor: accent,
-              foregroundColor: Colors.white,
+              foregroundColor: AppTheme.onAccentFor(isDark),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
