@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'app.dart';
+import 'builder/providers/builder_provider.dart';
 import 'providers/chat_provider.dart';
 import 'providers/gateway_provider.dart';
 import 'providers/models_provider.dart';
@@ -37,6 +38,7 @@ Future<void> main() async {
   final gatewayProvider = GatewayProvider(settingsProvider);
   final modelsProvider = ModelsProvider(settingsProvider);
   final voiceService = VoiceService();
+  final builderProvider = BuilderProvider(settingsProvider);
 
   runApp(
     MultiProvider(
@@ -47,6 +49,7 @@ Future<void> main() async {
         ChangeNotifierProvider<ModelsProvider>.value(value: modelsProvider),
         ChangeNotifierProvider<ChatProvider>.value(value: chatProvider),
         ChangeNotifierProvider<VoiceService>.value(value: voiceService),
+        ChangeNotifierProvider<BuilderProvider>.value(value: builderProvider),
       ],
       child: const AiHubApp(),
     ),
