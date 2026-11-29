@@ -39,6 +39,9 @@ dependencies:
   flutter_markdown: ^0.7.4
   flutter_colorpicker: ^1.1.0
 
+  # Builder: shows the website the AI writes (a small browser inside the app)
+  webview_flutter: ^4.10.0
+
   # Utilities
   intl: ">=0.19.0 <0.21.0"
   uuid: ^4.5.0
