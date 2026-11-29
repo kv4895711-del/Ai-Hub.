@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../builder/screens/builder_screen.dart';
 import '../core/constants.dart';
 import '../core/utils.dart';
 import '../providers/chat_provider.dart';
@@ -141,6 +142,14 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  void _openBuilder() {
+    FocusScope.of(context).unfocus();
+    AppUtils.selectionHaptic(context.read<SettingsProvider>().haptics);
+    Navigator.of(context).push(
+      CupertinoPageRoute<void>(builder: (_) => const BuilderScreen()),
+    );
+  }
+
   // ---------- Build ----------
 
   @override
@@ -198,7 +207,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final title = chat.currentChat?.title ?? AppConstants.appName;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
       child: Row(
         children: [
           _GlassIconButton(
@@ -230,11 +239,17 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ),
           _GlassIconButton(
+            icon: Icons.code_rounded,
+            tooltip: 'Builder',
+            onTap: _openBuilder,
+          ),
+          const SizedBox(width: 6),
+          _GlassIconButton(
             icon: Icons.edit_square,
             tooltip: 'Nayi chat',
             onTap: _newChat,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           _GlassIconButton(
             icon: Icons.tune_rounded,
             tooltip: 'Settings',
@@ -288,9 +303,6 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Widget _buildEmptyState() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final theme = context.watch<ThemeProvider>();
-    final second =
-        theme.auroraColors.length > 1 ? theme.auroraColors[1] : theme.accent;
 
     return Center(
       child: SingleChildScrollView(
@@ -309,30 +321,7 @@ class _ChatScreenState extends State<ChatScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [theme.accent, second],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: theme.accent.withValues(alpha: 0.35),
-                      blurRadius: 26,
-                      spreadRadius: 1,
-                    ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.auto_awesome_rounded,
-                  color: Colors.white,
-                  size: 34,
-                ),
-              ),
+              _buildLogo(isDark),
               const SizedBox(height: 18),
               Text(
                 'How can I help?',
@@ -355,6 +344,30 @@ class _ChatScreenState extends State<ChatScreen> {
               ExamplePrompts(onSelected: (text) => _send(text, const [])),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  /// Orbit logo in a black circle (so it is visible on both Dark and Light).
+  /// If the logo file is missing, a simple icon is shown instead.
+  Widget _buildLogo(bool isDark) {
+    return Container(
+      width: 88,
+      height: 88,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.black,
+        border: Border.all(color: AppTheme.glassBorder(isDark), width: 1),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Image.asset(
+        'assets/icon/orbit_icon_foreground.png',
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stack) => const Icon(
+          Icons.auto_awesome_rounded,
+          color: Colors.white,
+          size: 36,
         ),
       ),
     );
@@ -445,15 +458,15 @@ class _GlassIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 44,
-      height: 44,
+      width: 42,
+      height: 42,
       child: GlassCard(
-        radius: 22,
+        radius: 21,
         padding: EdgeInsets.zero,
         child: IconButton(
           tooltip: tooltip,
           padding: EdgeInsets.zero,
-          icon: Icon(icon, size: 22),
+          icon: Icon(icon, size: 21),
           onPressed: onTap,
         ),
       ),
