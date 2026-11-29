@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/builder_provider.dart';
@@ -49,6 +50,19 @@ class _BuilderChatPanelState extends State<BuilderChatPanel> {
     if (p.isGenerating) return;
     _ctrl.clear();
     p.send(t);
+  }
+
+  Future<void> _copyError(String err) async {
+    await Clipboard.setData(ClipboardData(text: err));
+    if (!mounted) return;
+    final m = ScaffoldMessenger.of(context);
+    m.hideCurrentSnackBar();
+    m.showSnackBar(
+      const SnackBar(
+        content: Text('Error copy ho gaya'),
+        duration: Duration(seconds: 2),
+      ),
+    );
   }
 
   @override
@@ -103,8 +117,7 @@ class _BuilderChatPanelState extends State<BuilderChatPanel> {
                   },
                 ),
         ),
-        if (err != null && err.trim().isNotEmpty)
-          _buildError(err, p),
+        if (err != null && err.trim().isNotEmpty) _buildError(err, p),
         _buildInput(p, generating, fg, accent, onAccent),
       ],
     );
@@ -233,7 +246,9 @@ class _BuilderChatPanelState extends State<BuilderChatPanel> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  writingCode ? 'Code likha ja raha hai...' : 'Soch raha hoon...',
+                  writingCode
+                      ? 'Code likha ja raha hai...'
+                      : 'Soch raha hoon...',
                   style: TextStyle(color: fg.withOpacity(0.65), fontSize: 12.5),
                 ),
               ],
@@ -244,6 +259,8 @@ class _BuilderChatPanelState extends State<BuilderChatPanel> {
     );
   }
 
+  /// Full error text (no "..."). Long errors scroll inside the box,
+  /// text is selectable, and there is a copy button.
   Widget _buildError(String err, BuilderProvider p) {
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 4),
@@ -253,23 +270,44 @@ class _BuilderChatPanelState extends State<BuilderChatPanel> {
         border: Border.all(color: Colors.redAccent.withOpacity(0.5)),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Text(
-                err,
-                maxLines: 4,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.redAccent, fontSize: 12.5),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 150),
+              child: Scrollbar(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: SelectableText(
+                    err,
+                    style: const TextStyle(
+                      color: Colors.redAccent,
+                      fontSize: 12.5,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.close_rounded,
-                size: 18, color: Colors.redAccent),
-            onPressed: p.clearError,
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: 'Copy',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.copy_rounded,
+                    size: 17, color: Colors.redAccent),
+                onPressed: () => _copyError(err),
+              ),
+              IconButton(
+                tooltip: 'Band karo',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.close_rounded,
+                    size: 18, color: Colors.redAccent),
+                onPressed: p.clearError,
+              ),
+            ],
           ),
         ],
       ),
