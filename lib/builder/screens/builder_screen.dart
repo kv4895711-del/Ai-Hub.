@@ -1,14 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../../theme/app_theme.dart';
-import '../../widgets/aurora_background.dart';
-import '../../widgets/glass_card.dart';
+import '../providers/builder_provider.dart';
+import '../widgets/builder_chat_panel.dart';
 import '../widgets/live_preview.dart';
 
-/// Step 1 of the Builder: a test screen. It shows a ready-made website in the
-/// live preview, so we can check the mini browser works on your phone, that
-/// JavaScript runs, and that errors are caught.
-/// The AI chat panel arrives in Step 2 (this file will be replaced then).
+/// Builder screen: live preview on top, draggable divider, AI chat below.
 class BuilderScreen extends StatefulWidget {
   const BuilderScreen({super.key});
 
@@ -17,345 +14,235 @@ class BuilderScreen extends StatefulWidget {
 }
 
 class _BuilderScreenState extends State<BuilderScreen> {
-  String _html = _demoPage;
-  int _revision = 0;
-  final List<String> _errors = [];
-  String? _blockedLink;
+  double _ratio = 0.55;
+  int _reload = 0;
 
-  // ---------- Callbacks from the preview ----------
-
-  void _onError(String message) {
-    if (!mounted) return;
-    setState(() => _errors.add(message));
+  void _snack(String msg) {
+    final m = ScaffoldMessenger.of(context);
+    m.hideCurrentSnackBar();
+    m.showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
-  void _onBlockedLink(String url) {
-    if (!mounted) return;
-    setState(() => _blockedLink = url);
+  void _doUndo(BuilderProvider p) {
+    final ok = p.undo();
+    _snack(ok ? 'Pichla version wapas aa gaya' : 'Undo ke liye kuch nahi hai');
   }
 
-  void _show(String html) {
-    setState(() {
-      _errors.clear();
-      _blockedLink = null;
-      _html = html;
-      _revision++;
-    });
+  Future<void> _confirmNew(BuilderProvider p) async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final Color fg = isDark ? Colors.white : Colors.black;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Naya project?'),
+        content: const Text(
+          'Abhi ka code aur chat hat jayega. Pakka naya shuru karna hai?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('Nahi', style: TextStyle(color: fg)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text('Haan, naya', style: TextStyle(color: fg)),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      p.clear();
+    }
   }
-
-  void _reload() {
-    setState(() {
-      _errors.clear();
-      _blockedLink = null;
-      _revision++;
-    });
-  }
-
-  // ---------- Build ----------
 
   @override
   Widget build(BuildContext context) {
+    final p = context.watch<BuilderProvider>();
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final Color fg = isDark ? Colors.white : Colors.black;
+    final Color bg = isDark ? Colors.black : Colors.white;
 
     return Scaffold(
-      body: AuroraBackground(
-        child: SafeArea(
-          child: Column(
-            children: [
-              _buildTopBar(isDark),
-              Expanded(
-                flex: 3,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: AppTheme.glassBorder(isDark)),
-                    ),
-                    child: LivePreview(
-                      html: _html,
-                      revision: _revision,
-                      radius: 19,
-                      onError: _onError,
-                      onBlockedLink: _onBlockedLink,
-                    ),
-                  ),
-                ),
-              ),
-              _buildToolbar(isDark),
-              if (_blockedLink != null) _buildBlockedNote(isDark),
-              if (_errors.isNotEmpty) _buildErrors(isDark),
-              Expanded(flex: 2, child: _buildComingSoon(isDark)),
-            ],
+      resizeToAvoidBottomInset: true,
+      backgroundColor: bg,
+      appBar: AppBar(
+        backgroundColor: bg,
+        foregroundColor: fg,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+        title: Text(
+          'Builder',
+          style: TextStyle(
+            color: fg,
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
           ),
         ),
-      ),
-    );
-  }
-
-  // ---------- Top bar ----------
-
-  Widget _buildTopBar(bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 44,
-            height: 44,
-            child: GlassCard(
-              radius: 22,
-              padding: EdgeInsets.zero,
-              child: IconButton(
-                padding: EdgeInsets.zero,
-                tooltip: 'Back',
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-                onPressed: () => Navigator.of(context).maybePop(),
-              ),
-            ),
+        actions: [
+          IconButton(
+            tooltip: 'Reload',
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: p.hasCode
+                ? () => setState(() => _reload++)
+                : null,
           ),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+          IconButton(
+            tooltip: 'Undo',
+            icon: const Icon(Icons.undo_rounded),
+            onPressed: p.canUndo ? () => _doUndo(p) : null,
+          ),
+          IconButton(
+            tooltip: 'Naya',
+            icon: const Icon(Icons.add_rounded),
+            onPressed: () => _confirmNew(p),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final double h = constraints.maxHeight;
+            final double maxPreview = h - 190;
+            final double hi = maxPreview < 90 ? 90.0 : maxPreview;
+            final double previewH = (_ratio * h).clamp(90.0, hi).toDouble();
+
+            return Column(
               children: [
-                Text(
-                  'Builder',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.textPrimary(isDark),
-                  ),
+                SizedBox(
+                  height: previewH,
+                  child: _buildPreviewSection(p, fg),
                 ),
-                Text(
-                  'Step 1: preview test',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.textSecondary(isDark),
-                  ),
-                ),
+                _buildDivider(h, fg),
+                const Expanded(child: BuilderChatPanel()),
               ],
-            ),
-          ),
-          const SizedBox(width: 44),
-        ],
+            );
+          },
+        ),
       ),
     );
   }
 
-  // ---------- Buttons under the preview ----------
-
-  Widget _buildToolbar(bool isDark) {
-    Widget button(String label, IconData icon, VoidCallback onTap) {
-      return Expanded(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: OutlinedButton.icon(
-            onPressed: onTap,
-            icon: Icon(icon, size: 18),
-            label: Text(label, style: const TextStyle(fontSize: 13)),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppTheme.textPrimary(isDark),
-              side: BorderSide(color: AppTheme.glassBorder(isDark)),
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
+  Widget _buildPreviewSection(BuilderProvider p, Color fg) {
+    return Column(
+      children: [
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 4, 10, 0),
+            child: p.hasCode
+                ? LivePreview(
+                    html: p.html,
+                    revision: p.revision + _reload * 100000,
+                    onError: (msg) =>
+                        context.read<BuilderProvider>().addPreviewError(msg),
+                    onBlockedLink: (url) => _snack('Link blocked'),
+                  )
+                : Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: fg.withOpacity(0.2)),
+                    ),
+                    alignment: Alignment.center,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.web_rounded,
+                              size: 36, color: fg.withOpacity(0.5)),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Preview yahan dikhega',
+                            style: TextStyle(
+                              color: fg.withOpacity(0.7),
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
           ),
         ),
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-      child: Row(
-        children: [
-          button('Reload', Icons.refresh_rounded, _reload),
-          button('Demo page', Icons.web_rounded, () => _show(_demoPage)),
-          button('Break it', Icons.bug_report_outlined, () => _show(_brokenPage)),
-        ],
-      ),
+        if (p.hasPreviewErrors) _buildErrorBanner(p),
+      ],
     );
   }
 
-  // ---------- Notes ----------
-
-  Widget _buildBlockedNote(bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-      child: GlassCard(
-        radius: 16,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Row(
-          children: [
-            const Icon(Icons.link_off_rounded, size: 18),
-            const SizedBox(width: 10),
-            Expanded(
+  Widget _buildErrorBanner(BuilderProvider p) {
+    final errors = p.previewErrors;
+    final String last = errors.isEmpty ? '' : errors.last;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(10, 6, 10, 0),
+      padding: const EdgeInsets.only(left: 10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.redAccent.withOpacity(0.5)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.error_outline_rounded,
+              size: 16, color: Colors.redAccent),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
               child: Text(
-                'Link blocked, so the preview stays on your page:\n$_blockedLink',
+                '${errors.length} error: $last',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  height: 1.3,
-                  color: AppTheme.textPrimary(isDark),
+                style: const TextStyle(
+                  color: Colors.redAccent,
+                  fontSize: 12,
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.close_rounded,
+                size: 18, color: Colors.redAccent),
+            onPressed: p.clearPreviewErrors,
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildErrors(bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-      child: GlassCard(
-        radius: 16,
-        padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.error_outline_rounded,
-                    size: 18, color: Color(0xFFEF4444)),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Page problems (${_errors.length})',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.textPrimary(isDark),
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => setState(_errors.clear),
-                  child: const Text('Clear'),
-                ),
-              ],
+  Widget _buildDivider(double totalHeight, Color fg) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragUpdate: (d) {
+        if (totalHeight <= 0) return;
+        setState(() {
+          _ratio = (_ratio + d.delta.dy / totalHeight)
+              .clamp(0.2, 0.8)
+              .toDouble();
+        });
+      },
+      child: SizedBox(
+        height: 24,
+        width: double.infinity,
+        child: Center(
+          child: Container(
+            width: 44,
+            height: 5,
+            decoration: BoxDecoration(
+              color: fg.withOpacity(0.3),
+              borderRadius: BorderRadius.circular(3),
             ),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 84),
-              child: SingleChildScrollView(
-                child: SelectableText(
-                  _errors.take(6).join('\n'),
-                  style: TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 12,
-                    height: 1.35,
-                    color: AppTheme.textSecondary(isDark),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ---------- Bottom panel (placeholder for Step 2) ----------
-
-  Widget _buildComingSoon(bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-      child: GlassCard(
-        radius: 22,
-        padding: const EdgeInsets.all(18),
-        child: SizedBox.expand(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.chat_bubble_outline_rounded,
-                  size: 30, color: AppTheme.textSecondary(isDark)),
-              const SizedBox(height: 10),
-              Text(
-                'The AI chat will be here (Step 2).',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.textPrimary(isDark),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Test now:\n'
-                '1. Tap "Tap me" in the page above: the number must go up.\n'
-                '2. Tap "Break it": a red problem list must appear.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  height: 1.4,
-                  color: AppTheme.textSecondary(isDark),
-                ),
-              ),
-            ],
           ),
         ),
       ),
     );
   }
 }
-
-// ---------- Ready-made test pages ----------
-
-const String _demoPage = r'''<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Orbit Demo</title>
-<style>
-  body { margin: 0; font-family: sans-serif; background: #0b0b0f; color: #f4f4f6;
-         display: flex; align-items: center; justify-content: center; min-height: 100vh; }
-  .card { text-align: center; padding: 28px; }
-  h1 { font-size: 28px; margin: 0 0 8px; }
-  p { color: #a6a6b0; margin: 0 0 22px; }
-  button { font-size: 18px; padding: 12px 28px; border: 0; border-radius: 999px;
-           background: #f4f4f6; color: #0b0b0f; font-weight: 600; }
-  #n { font-size: 44px; margin: 18px 0; font-weight: 700; }
-  a { color: #8ab4ff; }
-</style>
-</head>
-<body>
-  <div class="card">
-    <h1>Hello from Orbit Builder</h1>
-    <p>If you can read this, the live preview works.</p>
-    <button id="b">Tap me</button>
-    <div id="n">0</div>
-    <a href="https://example.com">A link (it will be blocked)</a>
-  </div>
-  <script>
-    var count = 0;
-    document.getElementById('b').addEventListener('click', function () {
-      count++;
-      document.getElementById('n').textContent = count;
-    });
-  </script>
-</body>
-</html>''';
-
-const String _brokenPage = r'''<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Broken page</title>
-<style>
-  body { font-family: sans-serif; background: #1a0b0b; color: #f4f4f6; padding: 28px; }
-</style>
-</head>
-<body>
-  <h1>This page is broken on purpose</h1>
-  <p>The app should list two problems under the preview.</p>
-  <img src="https://orbit-test.invalid/missing.png" alt="missing">
-  <script>
-    thisFunctionDoesNotExist();
-  </script>
-</body>
-</html>''';
